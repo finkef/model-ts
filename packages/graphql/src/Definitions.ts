@@ -58,9 +58,16 @@ export interface ScalarDefinition<
   readonly schema: S["Rebuild"]
 }
 
-export interface InterfaceDefinition<N extends string, A, F, C = {}>
+export interface InterfaceDefinition<
+  N extends string,
+  A,
+  F,
+  C = {},
+  O extends ObjectOptions = {},
+>
   extends NamedDefinition<"interface", N, A>, Contextual<C> {
   readonly "~description"?: string
+  readonly "~implements"?: O["implements"]
   readonly "~resolveType"?: (value: A) => string | null
   readonly fields: F
 }
@@ -105,6 +112,7 @@ export function tagName(model: {
 }
 
 export interface InterfaceOptions<Types, A> extends Description {
+  readonly implements?: readonly NamesOfKind<Types, "interface">[]
   readonly resolveType?: (value: A) => NamesOfKind<Types, "object"> | null
 }
 
@@ -159,28 +167,45 @@ type Implemented<O> = O extends {
   ? I
   : never
 
+type Interfaces<M, Names> = Extract<
+  M[keyof M],
+  { readonly "~kind": "interface"; readonly "~name": Names }
+>
+
+/** A child interface can adapt a field for a different source shape.
+ * Implementors list both interfaces but only inherit the child's version. */
+type OverriddenFields<Parent, I> =
+  Parent extends InterfaceDefinition<
+    string,
+    infer _A,
+    infer F,
+    infer _C,
+    infer O
+  >
+    ? I extends Implemented<O>
+      ? keyof F
+      : never
+    : never
+
 /** Interface fields are known when the barrel is assembled, not at model registration. */
 export type CheckedInterfaces<Types, M> = {
-  readonly [K in keyof M]: M[K] extends ObjectDefinition<
-    infer N,
-    infer A,
-    infer F,
-    infer O,
-    infer _C
-  >
+  readonly [K in keyof M]: M[K] extends
+    | ObjectDefinition<infer N, infer A, infer F, infer O, infer _C>
+    | InterfaceDefinition<infer N, infer A, infer F, infer _C, infer O>
     ? {
-        readonly [I in Implemented<O>]: Extract<
-          M[keyof M],
-          { readonly "~kind": "interface"; readonly "~name": I }
-        > extends { readonly fields: infer IF }
+        readonly [I in Implemented<O>]: Interfaces<M, I> extends {
+          readonly fields: infer IF
+        }
           ? {
-              readonly [P in Exclude<keyof IF, keyof F>]: [
-                SourceIssue<Types, A, P, IF[P]>,
-              ] extends [never]
-                ? IF[P] extends SourceSlot<A>
-                  ? never
+              readonly [
+                P in Exclude<keyof IF, keyof F>
+              ]: P extends OverriddenFields<Interfaces<M, Implemented<O>>, I>
+                ? never
+                : [SourceIssue<Types, A, P, IF[P]>] extends [never]
+                  ? IF[P] extends SourceSlot<A>
+                    ? never
+                    : P
                   : P
-                : P
             }[Exclude<keyof IF, keyof F>] extends infer Bad
             ? [Bad] extends [never]
               ? never
@@ -272,12 +297,17 @@ export interface DefinitionBuilder<Types, G, C> {
     model: Schema.Schema<A>,
     fields: F & CheckedFields<Types, N, A, NoInfer<F>>,
   ): InterfaceDefinition<N, A, F, C>
-  interface<const N extends string, A, const F extends FieldMap<A, C>>(
+  interface<
+    const N extends string,
+    A,
+    const F extends FieldMap<A, C>,
+    const O extends InterfaceOptions<Types, NoInfer<A>> = {},
+  >(
     name: N & RegistrationCheck<Types, N, NoInfer<A>, "interface">,
     model: Schema.Schema<A>,
-    options: InterfaceOptions<Types, NoInfer<A>>,
+    options: O & Pick<InterfaceOptions<Types, NoInfer<A>>, "resolveType">,
     fields: F & CheckedFields<Types, N, A, NoInfer<F>>,
-  ): InterfaceDefinition<N, A, F, C>
+  ): InterfaceDefinition<N, A, F, C, O>
   union<const N extends string, S extends Schema.Union<readonly Schema.Top[]>>(
     name: N & RegistrationCheck<Types, N, NoInfer<S["Type"]>, "union">,
     model: S & CheckedMembers<Types, NoInfer<S["members"]>>,
@@ -367,7 +397,7 @@ export function makeDefinitions<Types, G, C>(
       ...rest:
         | [AnyDefinition["fields"]]
         | [
-            Description & {
+            ObjectOptions & {
               readonly resolveType?: (value: unknown) => string | null
             },
             AnyDefinition["fields"],
@@ -380,6 +410,7 @@ export function makeDefinitions<Types, G, C>(
         "~name": name,
         "~model": model,
         "~description": options?.description,
+        "~implements": options?.implements ?? [],
         "~resolveType": options?.resolveType,
         fields: fieldMap,
       }

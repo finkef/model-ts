@@ -427,7 +427,7 @@ The checks happen where you can fix the problem:
 | Unknown or unregistered name                                        | The reference or definition, with a registration fix |
 | Wrong property type, resolver result, ID brand, or decoded argument | The field definition                                 |
 | Registered type omitted from the barrel                             | `GraphQL.schema(definitions)`                        |
-| Incompatible inherited interface field                              | Schema assembly, naming the object and field         |
+| Incompatible inherited interface field                              | Schema assembly, naming the type and field           |
 | Definitions from builders with incompatible contexts                | Field definition or schema assembly                  |
 | Missing or wrong request context                                    | The execute/subscribe call                           |
 | Missing service layer                                               | Running the Effect or Stream                         |
@@ -613,7 +613,7 @@ literal schema with the same values does not reuse the registration.
 
 ### Inherit fields from an interface
 
-An interface defines a source shape and a reusable field map. Objects declare
+An interface defines a source shape and a reusable field map. Objects and other interfaces declare
 `implements` and inherit its fields, including resolvers and authorization.
 
 `examples/interfaces.ts`
@@ -647,6 +647,37 @@ Replace the original object definitions with these variants and export
 inherited field, including its resolver and authorization; use this to adapt an
 interface to a different source representation. Services used by inherited fields
 still become schema requirements.
+
+An interface can also implement one or more registered interfaces. For example,
+to add a `NamedNode` interface to the example above, keep `NodeType` and replace
+`ListWithNode` with the following definitions.
+
+```ts
+const NamedNode = Schema.Struct({ id: Schema.String, name: Schema.String })
+declare module "../api/graphql.ts" {
+  interface Types extends Register<
+    typeof NamedNode,
+    "NamedNode",
+    "interface"
+  > {}
+}
+export const NamedNodeType = GraphQL.interface(
+  "NamedNode",
+  NamedNode,
+  { implements: ["Node"] },
+  { name: GraphQL.string() },
+)
+export const NamedList = GraphQL.object(
+  List,
+  { implements: ["NamedNode", "Node"] },
+  {},
+)
+```
+
+GraphQL requires each implementing type to list all its ancestors explicitly.
+Here `NamedNode` inherits `id`, and `List` inherits both `id` and `name`.
+A field declared on a child interface overrides its parent's field regardless
+of the order in `implements`. An explicit object field takes precedence over both.
 
 For an interface description or custom type resolver, use
 `GraphQL.interface(name, model, { description, resolveType }, fields)`.

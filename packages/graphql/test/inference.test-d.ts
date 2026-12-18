@@ -13,6 +13,7 @@ import {
   execute,
   subscribe,
   type BuiltSchema,
+  type InterfaceOptions,
   type Register,
   type Values,
   type Requirements,
@@ -668,4 +669,56 @@ it("root connections share pagination options, decoded args and all service requ
     // @ts-expect-error connections do not accept result union options
     result: {},
   })
+})
+
+it("checks registered parents and inherited source fields on interfaces", () => {
+  const keyed = Schema.Struct({ key: Schema.String })
+  const node = Schema.Struct({ id: Schema.String })
+  type Types = Register<typeof node, "Node", "interface"> &
+    Register<typeof keyed, "Keyed", "interface"> &
+    Register<typeof keyed, "Item">
+  const G = createBuilder<Types>()
+  const parent = G.interface("Node", node, { id: G.id() })
+  const query = G.queryField("ok", "Boolean", () => true)
+  const item = G.object(
+    "Item",
+    keyed,
+    { implements: ["Keyed", "Node"] },
+    { key: G.string() },
+  )
+  const options: InterfaceOptions<Types, typeof keyed.Type> = {
+    description: "No parent interfaces",
+  }
+  G.schema({
+    parent,
+    query,
+    standalone: G.interface("Keyed", keyed, options, { key: G.string() }),
+    item: G.object("Item", keyed, {}, { key: G.string() }),
+  })
+  const child = G.interface("Keyed", keyed, { implements: ["Node"] }, {})
+  expectTypeOf(child["~implements"]).toEqualTypeOf<
+    readonly ["Node"] | undefined
+  >()
+  G.schema({
+    parent,
+    // @ts-expect-error Keyed has no id to supply to Node.id
+    child,
+    query,
+    item: G.object("Item", keyed, {}, { key: G.string() }),
+  })
+  const adapted = G.interface(
+    "Keyed",
+    keyed,
+    { implements: ["Node"] },
+    {
+      id: G.field("ID", (root) => root.key),
+    },
+  )
+  expectTypeOf(G.schema({ parent, adapted, query, item })).toEqualTypeOf<
+    BuiltSchema<never, {}>
+  >()
+  // @ts-expect-error objects cannot be parent interfaces
+  G.interface("Keyed", keyed, { implements: ["Item"] }, {})
+  // @ts-expect-error unknown parent interface
+  G.interface("Keyed", keyed, { implements: ["Ndoe"] }, {})
 })
