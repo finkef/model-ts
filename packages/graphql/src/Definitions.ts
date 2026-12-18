@@ -111,8 +111,13 @@ export function tagName(model: {
     : invalid("Object model needs a literal _tag; use an explicit name")
 }
 
-export interface InterfaceOptions<Types, A> extends Description {
-  readonly implements?: readonly NamesOfKind<Types, "interface">[]
+export interface InterfaceOptions<
+  Types,
+  A,
+  Parents extends readonly NamesOfKind<Types, "interface">[] =
+    readonly NamesOfKind<Types, "interface">[],
+> extends Description {
+  readonly implements?: Parents
   readonly resolveType?: (value: A) => NamesOfKind<Types, "object"> | null
 }
 
@@ -306,9 +311,7 @@ export interface DefinitionBuilder<Types, G, C> {
   >(
     name: N & RegistrationCheck<Types, N, NoInfer<A>, "interface">,
     model: Schema.Schema<A>,
-    options: InterfaceOptions<Types, NoInfer<A>> & {
-      readonly implements?: Parents
-    },
+    options: InterfaceOptions<Types, NoInfer<A>, Parents>,
     fields: F & CheckedFields<Types, N, A, NoInfer<F>>,
   ): InterfaceDefinition<N, A, F, C, { readonly implements: Parents }>
   union<const N extends string, S extends Schema.Union<readonly Schema.Top[]>>(

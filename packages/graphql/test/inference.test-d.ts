@@ -686,6 +686,9 @@ it("checks registered parents and inherited source fields on interfaces", () => 
     { key: G.string() },
   )
   const child = G.interface("Keyed", keyed, { implements: ["Node"] }, {})
+  expectTypeOf(child["~implements"]).toEqualTypeOf<
+    readonly ["Node"] | undefined
+  >()
   G.schema({
     parent,
     // @ts-expect-error Keyed has no id to supply to Node.id
