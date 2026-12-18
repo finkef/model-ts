@@ -13,6 +13,7 @@ import {
   execute,
   subscribe,
   type BuiltSchema,
+  type InterfaceOptions,
   type Register,
   type Values,
   type Requirements,
@@ -685,6 +686,15 @@ it("checks registered parents and inherited source fields on interfaces", () => 
     { implements: ["Keyed", "Node"] },
     { key: G.string() },
   )
+  const options: InterfaceOptions<Types, typeof keyed.Type> = {
+    description: "No parent interfaces",
+  }
+  G.schema({
+    parent,
+    query,
+    standalone: G.interface("Keyed", keyed, options, { key: G.string() }),
+    item: G.object("Item", keyed, {}, { key: G.string() }),
+  })
   const child = G.interface("Keyed", keyed, { implements: ["Node"] }, {})
   expectTypeOf(child["~implements"]).toEqualTypeOf<
     readonly ["Node"] | undefined
