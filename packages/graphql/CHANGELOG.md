@@ -1,5 +1,11 @@
 # @model-ts/graphql
 
+## 7.7.0
+
+### Minor Changes
+
+- 52aa19a: Allow `GraphQL.interface` to implement registered interfaces with `{ implements: ["Node"] }`. Interfaces inherit fields, resolvers and authorization just like objects. List all ancestor interfaces on each implementing type as required by GraphQL.
+
 ## 7.6.0
 
 ### Minor Changes
