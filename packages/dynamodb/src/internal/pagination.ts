@@ -6,7 +6,7 @@ import {
 } from "node:crypto"
 import { Effect, Redacted, Result } from "effect"
 import { PaginationError } from "../Errors.ts"
-import type { GSI, ItemKeys } from "../Keys.ts"
+import type { GSI, ItemKeys, Key } from "../Keys.ts"
 import type {
   CursorKey,
   CursorOptions,
@@ -204,7 +204,7 @@ export const decodeCursor = (
   cursor: string,
   index: GSI | undefined,
   keys: ReadonlyArray<Uint8Array>,
-): Effect.Effect<Record<string, string>, PaginationError> =>
+): Effect.Effect<Key & Record<string, string>, PaginationError> =>
   Effect.try({
     try: () => {
       const { PK, SK, ...rest } = JSON.parse(open(cursor, keys))

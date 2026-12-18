@@ -331,6 +331,16 @@ export class DynamoDB extends Context.Service<DynamoDB, DynamoDBService>()(
    */
   static readonly cursor = Table.cursor
 
+  /**
+   * Read the exclusive start key for a table or index from a cursor, using
+   * the same keys and validation as `paginate`. Fails with `PaginationError`
+   * for an unreadable cursor or missing index keys. This does no I/O and
+   * does not check whether the key belongs to a particular query.
+   *
+   * @since 7.8.0
+   */
+  static readonly cursorKey = Table.cursorKey
+
   // Writes
 
   /**

@@ -401,6 +401,23 @@ attribute. It therefore works in every connection the item appears in, so
 `item.cursor()` can build the edge of an item a mutation just added to a list.
 The same item always gets the same cursor.
 
+For a custom connection, use `DynamoDB.cursorKey(cursor, index?)` to read the
+exclusive start key without a database call. The result contains `PK` and
+`SK`, plus just the requested index's two keys. An unreadable cursor or
+missing index key fails with `PaginationError`. The table's cursor settings
+apply, including any previous encryption keys. Check that the key belongs to
+the expected partition and range before reusing it for a different query.
+
+```ts
+const key = yield * DynamoDB.cursorKey(cursor, "GSI2")
+if (key.GSI2PK !== `AUTHOR#${authorId}`) {
+  return yield * new PaginationError({ message: "Invalid author cursor" })
+}
+const page =
+  yield *
+  Post.query({ ...byAuthor(authorId), ExclusiveStartKey: key, Limit: 10 })
+```
+
 Every table chooses how cursors are written with the `cursors` option:
 
 | `cursors`                                   | Cursors                                                                                                                     |
