@@ -510,6 +510,13 @@ instead of the network. Options are the `DynamoDB.layer` options without
 cursors with a fixed test key, so the same items get the same cursors on every
 run and cursors can go into snapshots. Pass `cursors: "plain"` to read them.
 
+To share the same in-memory table with an SDK client in another process, use
+`Sandbox.layerMemory({ http: true })`. Pass `sandbox.endpoint` and
+`sandbox.tableName` to that process with test credentials and a local region.
+The optional HTTP listener binds to `127.0.0.1` on an ephemeral port and closes
+with the layer. The default in-memory layer opens no sockets. Like the
+in-process engine, the listener is for tests and does not check AWS signatures.
+
 | `Sandbox` member | Does                                                                     |
 | ---------------- | ------------------------------------------------------------------------ |
 | `tableName`      | The generated table name.                                                |

@@ -46,6 +46,7 @@ import {
   type MemoryEngine,
 } from "./internal/memory/engine.ts"
 import { memoryClientConfig } from "./internal/memory/handler.ts"
+import { serveMemory } from "./internal/memory/http.ts"
 import { makeMemoryStream } from "./internal/memory/stream.ts"
 import { snapshotKey } from "./internal/snapshot.ts"
 import { streamChanges } from "./internal/streams.ts"
@@ -67,6 +68,8 @@ export type TableSnapshot = Record<string, RawItem>
  * @since 7.0.0
  */
 export interface SandboxService {
+  /** Loopback URL when the in-memory sandbox was started with `http: true`. */
+  readonly endpoint?: string
   readonly tableName: string
   /**
    * Writes model instances (encoded with keys and `_docVersion`) or raw items
@@ -123,8 +126,14 @@ export interface SandboxOptions extends Omit<
 }
 
 /**
- * @since 7.0.0
+ * @since 7.8.0
  */
+export interface MemorySandboxOptions extends SandboxOptions {
+  /** Serve this table on an ephemeral loopback port until the layer closes. */
+  readonly http?: boolean
+}
+
+/** @since 7.0.0 */
 export interface LocalSandboxOptions extends SandboxOptions {
   /** Defaults to `http://localhost:8000`. */
   readonly endpoint?: string | undefined
@@ -139,19 +148,22 @@ export class Sandbox extends Context.Service<Sandbox, SandboxService>()(
   "@model-ts/dynamodb/Sandbox",
 ) {
   /** A fresh in-memory table on every build. */
-  static readonly layerMemory = (
-    options: SandboxOptions = {},
-  ): Layer.Layer<Sandbox | DynamoDB> =>
+  static readonly layerMemory = ({
+    http,
+    ...options
+  }: MemorySandboxOptions = {}): Layer.Layer<Sandbox | DynamoDB> =>
     Layer.unwrap(
       Effect.gen(function* () {
         const tableName = newTableName()
         const stream = yield* makeMemoryStream(tableName)
         const engine = makeMemoryEngine({ onChange: stream.onChange })
         const client = memoryClientConfig(engine)
+        const endpoint = http ? yield* serveMemory(engine) : undefined
         return Layer.merge(
           Layer.succeed(
             Sandbox,
             make(tableName, {
+              ...(endpoint && { endpoint }),
               write: (items) => writeItems(engine, tableName, items),
               read: async () => structuredClone(engine.snapshot(tableName)),
               changes: stream.changes,
@@ -236,6 +248,7 @@ const withCursors = <O extends SandboxOptions>(options: O) => ({
 })
 
 interface Backend {
+  readonly endpoint?: string
   readonly write: (items: ReadonlyArray<RawItem>) => Promise<void>
   readonly read: () => Promise<TableSnapshot>
   readonly changes: SandboxService["changes"]
@@ -245,6 +258,7 @@ const make = (tableName: string, backend: Backend) => {
   const snapshot = Effect.promise(backend.read)
   return Sandbox.of({
     tableName,
+    ...(backend.endpoint && { endpoint: backend.endpoint }),
     seed: (...items) =>
       Effect.forEach(items, (item) =>
         isModelInstance(item) ? encodeItem(item) : Effect.succeed(item),
