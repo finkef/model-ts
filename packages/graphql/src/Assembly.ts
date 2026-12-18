@@ -243,48 +243,52 @@ export function assemble(
       )
     },
   }
-  const fieldConfigs = ({ fields, name, interfaces = [] }: Collected) => {
-    const inherited: GraphQLFieldConfigMap<unknown, RequestContext> = {}
-    for (const name of interfaces) {
-      const definition = named.get(name)
-      if (!(definition instanceof GraphQLInterfaceType))
-        return invalid(`Missing interface ${name}`)
-      // Reuse built configs so inherited result unions retain their interface's type identity.
-      Object.assign(inherited, definition.toConfig().fields)
-    }
+  const building = new Set<string>()
+  const typeConfig = (object: Collected) => {
+    const { name, fields } = object
+    const interfaces = () =>
+      (object.interfaces ?? []).map((parent) => {
+        const type = named.get(parent)
+        return type instanceof GraphQLInterfaceType
+          ? type
+          : invalid(`Missing interface ${parent}`)
+      })
     return {
-      ...inherited,
-      ...Object.fromEntries(
-        Object.entries(fields).map(([field, config]) => [
-          field,
-          config.build(context, field, `${name}.${field}`),
-        ]),
-      ),
+      name,
+      ...describe(object),
+      interfaces,
+      fields: () => {
+        if (building.has(name))
+          invalid(`Circular interface inheritance at ${name}`)
+        building.add(name)
+        const result: GraphQLFieldConfigMap<unknown, RequestContext> = {}
+        // GraphQL requires every ancestor in implements. Apply declared fields
+        // from ancestors first so a child's override wins in either list order.
+        const parents = interfaces()
+        parents.sort(
+          (a, b) => a.getInterfaces().length - b.getInterfaces().length,
+        )
+        for (const parent of parents) {
+          // Reuse built configs so result unions retain their original identity.
+          const inherited = parent.toConfig().fields
+          for (const field of Object.keys(objects.get(parent.name)!.fields))
+            result[field] = inherited[field]!
+        }
+        for (const [field, config] of Object.entries(fields))
+          result[field] = config.build(context, field, `${name}.${field}`)
+        building.delete(name)
+        return result
+      },
     }
   }
 
   const build = (object: Collected) =>
-    add(
-      new GraphQLObjectType({
-        name: object.name,
-        ...describe(object),
-        fields: () => fieldConfigs(object),
-        interfaces: () =>
-          (object.interfaces ?? []).map((name) => {
-            const type = named.get(name)
-            return type instanceof GraphQLInterfaceType
-              ? type
-              : invalid(`Missing interface ${name}`)
-          }),
-      }),
-    )
+    add(new GraphQLObjectType(typeConfig(object)))
   for (const object of objects.values()) {
     if (object.kind === "interface")
       add(
         new GraphQLInterfaceType({
-          name: object.name,
-          ...describe(object),
-          fields: () => fieldConfigs(object),
+          ...typeConfig(object),
           resolveType: (value) => {
             if (object.resolveType)
               return object.resolveType(value) ?? undefined
