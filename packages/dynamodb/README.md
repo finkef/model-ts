@@ -401,6 +401,23 @@ attribute. It therefore works in every connection the item appears in, so
 `item.cursor()` can build the edge of an item a mutation just added to a list.
 The same item always gets the same cursor.
 
+For a custom connection, use `DynamoDB.cursorKey(cursor, index?)` to read the
+exclusive start key without a database call. The result contains `PK` and
+`SK`, plus just the requested index's two keys. An unreadable cursor or
+missing index key fails with `PaginationError`. The table's cursor settings
+apply, including any previous encryption keys. Check that the key belongs to
+the expected partition and range before reusing it for a different query.
+
+```ts
+const key = yield * DynamoDB.cursorKey(cursor, "GSI2")
+if (key.GSI2PK !== `AUTHOR#${authorId}`) {
+  return yield * new PaginationError({ message: "Invalid author cursor" })
+}
+const page =
+  yield *
+  Post.query({ ...byAuthor(authorId), ExclusiveStartKey: key, Limit: 10 })
+```
+
 Every table chooses how cursors are written with the `cursors` option:
 
 | `cursors`                                   | Cursors                                                                                                                     |
@@ -492,6 +509,13 @@ instead of the network. Options are the `DynamoDB.layer` options without
 `tableName` and `client`. `cursors` is optional: by default, sandboxes encrypt
 cursors with a fixed test key, so the same items get the same cursors on every
 run and cursors can go into snapshots. Pass `cursors: "plain"` to read them.
+
+To share the same in-memory table with an SDK client in another process, use
+`Sandbox.layerMemory({ http: true })`. Pass `sandbox.endpoint` and
+`sandbox.tableName` to that process with test credentials and a local region.
+The optional HTTP listener binds to `127.0.0.1` on an ephemeral port and closes
+with the layer. The default in-memory layer opens no sockets. Like the
+in-process engine, the listener is for tests and does not check AWS signatures.
 
 | `Sandbox` member | Does                                                                     |
 | ---------------- | ------------------------------------------------------------------------ |

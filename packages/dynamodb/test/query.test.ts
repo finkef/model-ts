@@ -314,6 +314,36 @@ describe("cursors", () => {
     }),
   )
 
+  encrypted.effect("reads just the table or requested index keys", () =>
+    Effect.gen(function* () {
+      const item = {
+        PK: "POST#1",
+        SK: "POST",
+        GSI1PK: "ORG#1",
+        GSI1SK: "POST#1",
+        GSI2PK: "AUTHOR#ada",
+        GSI2SK: "POST#1",
+      }
+      const cursor = yield* DynamoDB.cursor(item)
+      expect(yield* DynamoDB.cursorKey(cursor)).toEqual({
+        PK: item.PK,
+        SK: item.SK,
+      })
+      const key = yield* DynamoDB.cursorKey(cursor, "GSI2")
+      const author: string = key.GSI2PK
+      expect(author).toBe(item.GSI2PK)
+      expect(key).toEqual({
+        PK: item.PK,
+        SK: item.SK,
+        GSI2PK: item.GSI2PK,
+        GSI2SK: item.GSI2SK,
+      })
+      expect(
+        (yield* Effect.flip(DynamoDB.cursorKey(cursor, "GSI3")))._tag,
+      ).toBe("PaginationError")
+    }),
+  )
+
   encrypted.effect("rejects a cursor that was altered", () =>
     Effect.gen(function* () {
       const sandbox = yield* Sandbox
@@ -321,6 +351,10 @@ describe("cursors", () => {
       const first = yield* Post.paginate({ first: 1 }, byAuthor("ada"))
       const bytes = Buffer.from(first.pageInfo.endCursor!, "base64")
       bytes[12]! ^= 1 // the first byte after the 12-byte IV
+      const invalid = yield* Effect.flip(
+        DynamoDB.cursorKey(bytes.toString("base64"), "GSI2"),
+      )
+      expect(invalid._tag).toBe("PaginationError")
 
       const error = yield* Effect.flip(
         Post.paginate(
@@ -377,6 +411,8 @@ describe("cursors", () => {
       const page = yield* Effect.gen(function* () {
         const sandbox = yield* Sandbox
         yield* sandbox.seed(...[1, 2, 3].map((n) => makePost(n)))
+        const decoded = yield* DynamoDB.cursorKey(old, "GSI2")
+        expect(decoded.GSI2SK).toBe(makePost(1).GSI2SK)
         return yield* Post.paginate({ first: 1, after: old }, byAuthor("ada"))
       }).pipe(Effect.provide(Sandbox.layerMemory(rotation)))
 

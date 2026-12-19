@@ -44,7 +44,7 @@ import type {
   TableItem,
   TableModel,
 } from "../Item.ts"
-import type { ItemKeys, Key } from "../Keys.ts"
+import type { GSI, ItemKeys, Key } from "../Keys.ts"
 import * as Operation from "../Operation.ts"
 import type { PaginationInput, PaginationResult } from "../Pagination.ts"
 import {
@@ -70,8 +70,7 @@ import {
   tagsOf,
 } from "./item.ts"
 import { formatKey, isGSI, keyOf } from "./keys.ts"
-import { decodeCursor, encodeCursor } from "./pagination.ts"
-import { decodePagination } from "./pagination.ts"
+import { decodeCursor, decodePagination, encodeCursor } from "./pagination.ts"
 import { TableService } from "./service.ts"
 import { span } from "./tracing.ts"
 
@@ -450,6 +449,25 @@ export const cursor = (
   TableService.use((db) =>
     Effect.succeed(encodeCursor(storedKeysOf(item), db.cursorKeys)),
   )
+
+export function cursorKey<I extends GSI>(
+  cursor: string,
+  index: I,
+): Effect.Effect<
+  I extends GSI ? Key & Readonly<Record<`${I}PK` | `${I}SK`, string>> : never,
+  PaginationError,
+  DynamoDB
+>
+export function cursorKey(
+  cursor: string,
+  index?: GSI,
+): Effect.Effect<ItemKeys, PaginationError, DynamoDB>
+export function cursorKey(
+  cursor: string,
+  index?: GSI,
+): Effect.Effect<ItemKeys, PaginationError, DynamoDB> {
+  return TableService.use((db) => decodeCursor(cursor, index, db.cursorKeys))
+}
 
 /**
  * DynamoDB rejects a start key that the query could not have returned, such

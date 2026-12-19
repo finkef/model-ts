@@ -141,6 +141,23 @@ const response = (statusCode: number, body: unknown) => ({
   body: new TextEncoder().encode(JSON.stringify(body)),
 })
 
+/** Both transports dispatch the same DynamoDB JSON protocol to one engine. */
+export const memoryResponse = async (
+  engine: MemoryEngine,
+  target: string,
+  body: unknown,
+) => {
+  const operation = target.slice(target.indexOf(".") + 1)
+  try {
+    return response(
+      200,
+      await dispatch(engine, operation, JSON.parse(bodyText(body))),
+    )
+  } catch (error) {
+    return response(400, errorBody(error))
+  }
+}
+
 /** Client options that route every request to `engine`. */
 export const memoryClientConfig = (
   engine: MemoryEngine,
@@ -156,15 +173,12 @@ export const memoryClientConfig = (
       readonly headers: Record<string, string>
       readonly body?: unknown
     }) => {
-      const target = request.headers["x-amz-target"] ?? ""
-      const operation = target.slice(target.indexOf(".") + 1)
-      const body = JSON.parse(bodyText(request.body))
-      try {
-        return {
-          response: response(200, await dispatch(engine, operation, body)),
-        }
-      } catch (error) {
-        return { response: response(400, errorBody(error)) }
+      return {
+        response: await memoryResponse(
+          engine,
+          request.headers["x-amz-target"] ?? "",
+          request.body,
+        ),
       }
     },
   } as unknown as DynamoDBClientConfig["requestHandler"],
