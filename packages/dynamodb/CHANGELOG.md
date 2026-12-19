@@ -1,5 +1,12 @@
 # @model-ts/dynamodb
 
+## 7.8.0
+
+### Minor Changes
+
+- d179042: Add `DynamoDB.cursorKey(cursor, index?)` to recover the table or index start key for a custom connection. It uses the same cursor settings and key rotation as `DynamoDB.paginate` and performs no database reads.
+- d179042: Use `Sandbox.layerMemory({ http: true })` to share an in-memory table with other processes through `sandbox.endpoint`. The listener binds to a random loopback port and closes with the layer. The default sandbox opens no sockets.
+
 ## 7.7.0
 
 ## 7.6.0
