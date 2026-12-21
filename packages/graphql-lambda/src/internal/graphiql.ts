@@ -27,6 +27,9 @@ export const graphiqlHtml = (
     .replaceAll("\u2029", "\\u2029")
   const nonce =
     options.nonce === undefined ? "" : ` nonce="${escapeHtml(options.nonce)}"`
+
+  // GraphiQL imports an unversioned monaco-graphql worker from esm.sh.
+  // Pin it to 1.9.0 because 2.x imports a worker path missing in Monaco 0.52.2.
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -42,7 +45,8 @@ export const graphiqlHtml = (
       "react-dom": "https://esm.sh/react-dom@19.3.1",
       "react-dom/": "https://esm.sh/react-dom@19.3.1/",
       "graphiql": "https://esm.sh/graphiql@5.4.0?standalone&external=react,react-dom,@graphiql/react,graphql",
-      "graphiql/": "https://esm.sh/graphiql@5.4.0/",
+      "graphiql/setup-workers/esm.sh": "https://esm.sh/@graphiql/react@0.39.1/setup-workers/esm.sh",
+      "https://esm.sh/monaco-graphql/": "https://esm.sh/monaco-graphql@1.9.0/",
       "@graphiql/react": "https://esm.sh/@graphiql/react@0.39.1?standalone&external=react,react-dom,graphql,@graphiql/toolkit,@emotion/is-prop-valid",
       "@graphiql/toolkit": "https://esm.sh/@graphiql/toolkit@0.12.1?standalone&external=graphql,graphql-ws",
       "graphql": "https://esm.sh/graphql@16.11.0",
