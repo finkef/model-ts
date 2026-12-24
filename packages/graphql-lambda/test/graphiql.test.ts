@@ -42,6 +42,16 @@ it.effect(
       )
       expect(response.body).toContain("https://esm.sh/graphiql@5.4.0")
       expect(response.body).toContain('import "graphiql/setup-workers/esm.sh"')
+      const importMap = response.body.match(
+        /<script type="importmap"[^>]*>([\s\S]*?)<\/script>/,
+      )?.[1]
+      if (!importMap) throw new Error("Missing GraphiQL import map")
+      expect(JSON.parse(importMap).imports).toMatchObject({
+        "graphiql/setup-workers/esm.sh":
+          "https://esm.sh/@graphiql/react@0.39.1/setup-workers/esm.sh",
+        "https://esm.sh/monaco-graphql/":
+          "https://esm.sh/monaco-graphql@1.9.0/",
+      })
       expect(response.body).toContain('"endpoint":"/graphql"')
       expect(response.body).toContain('"credentials":"same-origin"')
       expect(response.body).toContain("<title>GraphiQL</title>")
