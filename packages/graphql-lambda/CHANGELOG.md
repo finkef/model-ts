@@ -1,5 +1,11 @@
 # @model-ts/graphql-lambda
 
+## 7.8.1
+
+### Patch Changes
+
+- 06a2438: Fix GraphiQL autocomplete getting stuck on “Loading…” by pinning the GraphQL worker to a version compatible with the bundled Monaco editor.
+
 ## 7.8.0
 
 ## 7.7.0
